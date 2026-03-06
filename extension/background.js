@@ -1,4 +1,4 @@
-importScripts('libs/jszip.min.js', 'libs/pdf-lib.min.js');
+importScripts('jszip.min.js', 'pdf-lib.min.js');
 
 const GEMINI_API_KEY = "AIzaSyBKw4rohBXI4d76-nhWLsxTWXIAdn7aQQ0";
 const GEMINI_MODELS = [

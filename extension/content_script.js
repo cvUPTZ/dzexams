@@ -8,7 +8,7 @@ window.addEventListener("message", (event) => {
         chrome.runtime.sendMessage(event.data, (response) => {
             window.postMessage({
                 type: "DZ_EXAMS_RESPONSE",
-                action: event.data.action,
+                requestType: event.data.type,
                 payload: response,
                 source: "DZ_EXAMS_EXTENSION"
             }, "*");

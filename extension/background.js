@@ -56,7 +56,7 @@ RULES: ONLY the JSON object. No arrays. No markdown. No trailing commas.
 `,
 
     parseChunk: async function (chunkText) {
-        let raw = await AIParser._callAPI(chunkText);
+        let raw = await AIParser._callWithRetry(chunkText);
         let obj = AIParser._parseOne(raw);
 
         if (obj.subjects?.includes("ALL")) {
@@ -67,18 +67,24 @@ RULES: ONLY the JSON object. No arrays. No markdown. No trailing commas.
         return obj;
     },
 
-    _callAPI: async function (text, prev) {
-        const contents = [{ role: "user", parts: [{ text }] }];
-        if (prev) {
-            contents.push({ role: "model", parts: [{ text: prev }] });
-            contents.push({ role: "user", parts: [{ text: "Invalid. Return ONLY a single JSON object." }] });
+    _callWithRetry: async function (text, modelIdx = 0) {
+        if (modelIdx >= GEMINI_MODELS.length) throw "All models failed or quota exceeded.";
+        const model = GEMINI_MODELS[modelIdx];
+        try {
+            return await AIParser._callAPI(text, model);
+        } catch (err) {
+            console.error(`Model ${model} failed, trying next...`, err);
+            return AIParser._callWithRetry(text, modelIdx + 1);
         }
+    },
+
+    _callAPI: async function (text, model) {
         const payload = {
             system_instruction: { parts: [{ text: AIParser.SYSTEM_PROMPT }] },
-            contents,
+            contents: [{ role: "user", parts: [{ text }] }],
             generationConfig: { temperature: 0.1, maxOutputTokens: 400 }
         };
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
 
         const response = await fetch(url, {
             method: "POST",
@@ -86,13 +92,16 @@ RULES: ONLY the JSON object. No arrays. No markdown. No trailing commas.
             body: JSON.stringify(payload)
         });
         const body = await response.json();
+        if (body.error) throw body.error.message;
         const t = body.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!t) throw "Empty response";
         return t.trim();
     },
 
     _parseOne: function (raw) {
         let clean = raw.replace(/```json|```/gi, '').trim();
         const os = clean.indexOf('{'), oe = clean.lastIndexOf('}');
+        if (os === -1 || oe === -1) throw "No JSON object found";
         const objStr = clean.slice(os, oe + 1);
         let obj = JSON.parse(objStr);
         obj.term = obj.term || 't2';
@@ -205,6 +214,13 @@ Fetcher.resolveFileUrl = async function (slug) {
     return directMatch ? directMatch[1] : null;
 };
 
+
+// ─────────────────────────────────────────────
+// ACTION: OPEN LANDING PAGE ON ICON CLICK
+// ─────────────────────────────────────────────
+chrome.action.onClicked.addListener(() => {
+    chrome.tabs.create({ url: "https://cvuptz.github.io/dzexams/" });
+});
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.type === "PING") {

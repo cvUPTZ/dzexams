@@ -29,7 +29,8 @@
         }
     ],
     "action": {
-        "default_title": "DzExams Ultra"
+        "default_title": "DzExams Ultra",
+        "default_popup": "popup.html"
     },
     "icons": {
         "128": "icon.png"

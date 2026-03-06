@@ -215,12 +215,8 @@ Fetcher.resolveFileUrl = async function (slug) {
 };
 
 
-// ─────────────────────────────────────────────
-// ACTION: OPEN LANDING PAGE ON ICON CLICK
-// ─────────────────────────────────────────────
-chrome.action.onClicked.addListener(() => {
-    chrome.tabs.create({ url: "https://cvuptz.github.io/dzexams/" });
-});
+// Use the extension popup UI instead of opening the landing page on click.
+// (chrome.action.onClicked is disabled when a popup is defined)
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.type === "PING") {

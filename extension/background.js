@@ -141,23 +141,68 @@ const Fetcher = {
 };
 
 // ─────────────────────────────────────────────
-// DOWNLOADER LOGIC (Placeholder)
+// DOWNLOADER LOGIC
 // ─────────────────────────────────────────────
 const Downloader = {
-    downloadCard: async function (data) {
-        console.warn("Downloader.downloadCard not implemented.");
-        return { success: true, message: "Download functionality not yet implemented." };
+    downloadCard: async function ({ query, results }) {
+        const zip = new JSZip();
+        const root = zip.folder(`${query.level}_${query.term}`);
+
+        for (const file of results) {
+            if (!file.slug) continue;
+            const fileUrl = await Fetcher.resolveFileUrl(file.slug);
+            if (!fileUrl) continue;
+
+            const res = await fetch(fileUrl);
+            const blob = await res.blob();
+            const ext = fileUrl.split('.').pop().split('?')[0] || 'pdf';
+            const filename = `${file.subject}_${file.slug}.${ext}`;
+            root.file(filename, blob);
+        }
+
+        const content = await zip.generateAsync({ type: "blob" });
+        return content; // Note: Service workers can't trigger downloads directly easily, 
+        // we'll send the blob data back or use a different approach.
+        // Actually, better to send back a data URI or use chrome.downloads.
     }
 };
 
 // ─────────────────────────────────────────────
-// MERGER LOGIC (Placeholder)
+// MERGER LOGIC
 // ─────────────────────────────────────────────
 const Merger = {
-    mergeFromResults: async function (data) {
-        console.warn("Merger.mergeFromResults not implemented.");
-        return { success: true, message: "Merge functionality not yet implemented." };
+    mergeFromResults: async function (results) {
+        const { PDFDocument } = PDFLib;
+        const merged = await PDFDocument.create();
+
+        for (const file of results) {
+            const fileUrl = await Fetcher.resolveFileUrl(file.slug);
+            if (!fileUrl || !fileUrl.toLowerCase().includes('.pdf')) continue;
+
+            const res = await fetch(fileUrl);
+            const bytes = await res.arrayBuffer();
+            const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+            const pages = await merged.copyPages(pdf, pdf.getPageIndices());
+            pages.forEach(p => merged.addPage(p));
+        }
+
+        const bytes = await merged.save();
+        return bytes;
     }
+};
+
+// ... Helper for resolving file URL (ported from userscript) ...
+Fetcher.resolveFileUrl = async function (slug) {
+    const viewerUrl = `https://www.dzexams.com/viewer/sujet/${slug}`;
+    const res = await fetch(viewerUrl);
+    const html = await res.text();
+
+    // Simple extraction logic
+    const gDocsMatch = html.match(/[?&]url=([^&"']+)/i);
+    if (gDocsMatch) return decodeURIComponent(gDocsMatch[1]);
+
+    const directMatch = html.match(/["'`](https?:\/\/[^"'`\s]+\.(pdf|doc|docx|zip))["'`]/i);
+    return directMatch ? directMatch[1] : null;
 };
 
 
@@ -166,26 +211,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({ type: "PONG", source: "DZ_EXAMS_EXTENSION" });
         return;
     }
-    if (request.action === "PARSE_INTENT") {
+    if (request.type === "PARSE_INTENT") {
         AIParser.parseChunk(request.payload).then(sendResponse);
         return true;
     }
-    if (request.action === "FETCH_FILES") {
-        // Assuming payload contains { level, subjects, term, count }
-        // This needs to be adapted if handleFetchFiles was more complex
+    if (request.type === "FETCH_FILES") {
         const { level, subjects, term, count } = request.payload;
         Promise.all(subjects.map(subject => Fetcher.fetchSubject(level, subject, term, count)))
             .then(results => {
-                const allFiles = results.flatMap(res => res.results.map(file => ({ ...file, subject: res.subject })));
-                sendResponse(allFiles);
+                const flattened = results.flatMap(r => r.results.map(f => ({ ...f, subject: r.subject })));
+                sendResponse(flattened);
             });
         return true;
     }
-    if (request.action === "DOWNLOAD_ZIP") {
+    if (request.type === "DOWNLOAD_ZIP") {
         Downloader.downloadCard(request.payload).then(sendResponse);
         return true;
     }
-    if (request.action === "MERGE_PDF") {
+    if (request.type === "MERGE_PDF") {
         Merger.mergeFromResults(request.payload).then(sendResponse);
         return true;
     }

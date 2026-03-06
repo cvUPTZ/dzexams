@@ -1,35 +1,37 @@
 {
-  "manifest_version": 3,
-  "name": "DzExams Ultra Extension",
-  "version": "1.0",
-  "description": "Port of DzExams Ultra Userscript with a premium landing page interface.",
-  "permissions": [
-    "storage",
-    "unlimitedStorage"
-  ],
-  "host_permissions": [
-    "https://www.dzexams.com/*",
-    "https://generativelanguage.googleapis.com/*"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "http://localhost:*/*",
-        "https://*.github.io/*"
-      ],
-      "js": [
-        "content_script.js"
-      ],
-      "run_at": "document_start"
+    "manifest_version": 3,
+    "name": "DzExams Ultra Extension",
+    "version": "1.0",
+    "description": "Port of DzExams Ultra Userscript with a premium landing page interface.",
+    "permissions": [
+        "storage",
+        "unlimitedStorage"
+    ],
+    "host_permissions": [
+        "https://www.dzexams.com/*",
+        "https://dzexams.com/*",
+        "https://generativelanguage.googleapis.com/*"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "http://localhost:*/*",
+                "https://cvuptz.github.io/*",
+                "https://*.github.io/*"
+            ],
+            "js": [
+                "content_script.js"
+            ],
+            "run_at": "document_start"
+        }
+    ],
+    "action": {
+        "default_title": "DzExams Ultra"
+    },
+    "icons": {
+        "128": "icon.png"
     }
-  ],
-  "action": {
-    "default_title": "DzExams Ultra"
-  },
-  "icons": {
-    "128": "icon.png"
-  }
 }
